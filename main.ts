@@ -5,7 +5,7 @@ type Candidate = { text: string; note: string };
 
 const candidates: Candidate[] = [
   {
-    text: "Warning: may cause unsolicited advice, delivered with full confidence and zero relevant experience.",
+    text: "Warning: may cause unsolicited advice, usually within four minutes of meeting you.",
     note: "advice with misplaced confidence",
   },
   {
@@ -21,7 +21,7 @@ const candidates: Candidate[] = [
     note: "deliberate cliche to test the penalty",
   },
   {
-    text: "Warning: repeated exposure may cause nostalgia, spontaneous dancing, and singing two lines of every song.",
+    text: "Warning: repeated exposure may cause nostalgia, spontaneous dancing, and knowing every word but never the title.",
     note: "music nostalgia",
   },
   {
@@ -49,9 +49,16 @@ const TRUTH_MARKERS = [
 
 // A punchline lands after a pause: a comma or semicolon, then a turn.
 const PUNCHLINE = /[,;][^.;]*\b(not|never|instead|again|zero|forever|still)\b/i;
+const SPECIFIC = /\b(one|two|three|four|five|first|second|hour|minutes?|monday|tuesday|wednesday|thursday|friday|2019|2020)\b/i;
+const FILLER = /\b(very|really|literally|stuff|things)\b/i;
 
 function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function lastClauseWords(text: string): number {
+  const parts = text.trim().replace(/[.!?]+$/, "").split(/[,;]/);
+  return wordCount(parts[parts.length - 1] ?? "");
 }
 
 // Deterministic: same six strings always produce the same winner.
@@ -63,10 +70,15 @@ function score(text: string): number {
   s += LABEL_PHRASES.filter((re) => re.test(text)).length * 2;
   s += TRUTH_MARKERS.filter((re) => re.test(text)).length * 2;
   s += PUNCHLINE.test(text) ? 3 : 0;
+  s += SPECIFIC.test(text) ? 2 : 0;
 
   s -= CLICHES.filter((c) => lower.includes(c)).length * 6;
+  s -= FILLER.test(text) ? 2 : 0;
   s += words >= 10 && words <= 22 ? 2 : -3;
   if (words < 10 || words > 24) s -= 5;
+
+  // A tight closing clause reads as a punchline, a rambling one does not.
+  s += lastClauseWords(text) <= 8 ? 2 : 0;
 
   return s;
 }
